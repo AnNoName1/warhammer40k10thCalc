@@ -11,7 +11,8 @@ const docTemplate = `{
         "title": "{{.Title}}",
         "contact": {},
         "license": {
-            "name": "MIT"
+            "name": "MIT",
+            "url": "https://github.com/AnNoName1/warhammer40k10thCalc/blob/master/LICENSE.md"
         },
         "version": "{{.Version}}"
     },

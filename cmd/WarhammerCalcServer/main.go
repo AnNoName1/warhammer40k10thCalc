@@ -26,6 +26,7 @@ import (
 	"github.com/AnNoName1/warhammer40k10thCalc/internal/app"
 )
 
+//	@license.url	https://github.com/AnNoName1/warhammer40k10thCalc/blob/master/LICENSE.md
 //	@license.name	MIT
 //	@title			Warhammer 40k 10th Calc API
 //	@version		1.0

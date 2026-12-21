@@ -135,6 +135,7 @@ info:
   description: API for calculating damage statistics based on 10th Edition rules.
   license:
     name: MIT
+    url: https://github.com/AnNoName1/warhammer40k10thCalc/blob/master/LICENSE.md
   title: Warhammer 40k 10th Calc API
   version: "1.0"
 paths:

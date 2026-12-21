@@ -5,7 +5,8 @@
         "title": "Warhammer 40k 10th Calc API",
         "contact": {},
         "license": {
-            "name": "MIT"
+            "name": "MIT",
+            "url": "https://github.com/AnNoName1/warhammer40k10thCalc/blob/master/LICENSE.md"
         },
         "version": "1.0"
     },
