@@ -46,11 +46,14 @@ import (
 
 // HealthCheck godoc
 //
+//	@Security
 //	@Summary		Health Check
 //	@Description	Confirm the server is up and responding.
 //	@Tags			System
 //	@Produce		plain
 //	@Success		200	{string}	string	"OK"
+//	@ID				healthCheck
+//	@Failure		400	{string}	string	"Malformed HTTP request"
 //	@Router			/alive [get]
 func HealthCheck(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
@@ -58,12 +61,15 @@ func HealthCheck(w http.ResponseWriter, r *http.Request) {
 
 // ReadinessCheck godoc
 //
+//	@Security
 //	@Summary		Readiness Check
 //	@Description	Confirm the server is ready to receive traffic (currently same as alive).
 //	@Tags			System
 //	@Produce		plain
 //	@Success		200	{string}	string	"OK"
 //	@Router			/ready [get]
+//	@ID				readinessCheck
+//	@Failure		400	{string}	string	"Malformed HTTP request"
 func ReadinessCheck(w http.ResponseWriter, r *http.Request) {
 	// TODO: When DB integration is added, check database connectivity here.
 	// For now, it's identical to HealthCheck.

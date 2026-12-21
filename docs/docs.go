@@ -10,6 +10,10 @@ const docTemplate = `{
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
         "contact": {},
+        "license": {
+            "name": "MIT",
+            "url": "https://github.com/AnNoName1/warhammer40k10thCalc/blob/master/LICENSE.md"
+        },
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
@@ -17,6 +21,7 @@ const docTemplate = `{
     "paths": {
         "/alive": {
             "get": {
+                "security": [],
                 "description": "Confirm the server is up and responding.",
                 "produces": [
                     "text/plain"
@@ -25,9 +30,16 @@ const docTemplate = `{
                     "System"
                 ],
                 "summary": "Health Check",
+                "operationId": "healthCheck",
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed HTTP request",
                         "schema": {
                             "type": "string"
                         }
@@ -37,6 +49,7 @@ const docTemplate = `{
         },
         "/damage/calculate": {
             "post": {
+                "security": [],
                 "description": "Calculates statistical damage based on input parameters like attack rolls, modifiers, and defense stats.",
                 "consumes": [
                     "application/json"
@@ -48,6 +61,7 @@ const docTemplate = `{
                     "damage"
                 ],
                 "summary": "Calculate Damage",
+                "operationId": "calculateDamage",
                 "parameters": [
                     {
                         "type": "string",
@@ -86,6 +100,7 @@ const docTemplate = `{
         },
         "/ready": {
             "get": {
+                "security": [],
                 "description": "Confirm the server is ready to receive traffic (currently same as alive).",
                 "produces": [
                     "text/plain"
@@ -94,9 +109,16 @@ const docTemplate = `{
                     "System"
                 ],
                 "summary": "Readiness Check",
+                "operationId": "readinessCheck",
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed HTTP request",
                         "schema": {
                             "type": "string"
                         }

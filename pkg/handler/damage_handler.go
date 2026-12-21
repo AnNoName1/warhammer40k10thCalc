@@ -38,6 +38,7 @@ type DamageCalculator interface {
 
 // CalculateDamageHandler is the HTTP handler for calculating damage.
 //
+//	@Security
 //	@Summary		Calculate Damage
 //	@Description	Calculates statistical damage based on input parameters like attack rolls, modifiers, and defense stats.
 //	@Tags			damage
@@ -48,6 +49,7 @@ type DamageCalculator interface {
 //	@Success		200				{object}	damagerequest.DamageResponseDTO
 //	@Failure		400				{object}	map[string]string	"Invalid input payload"
 //	@Router			/damage/calculate [post]
+//	@ID				calculateDamage
 func CalculateDamageHandler(calculator DamageCalculator, log *zap.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
