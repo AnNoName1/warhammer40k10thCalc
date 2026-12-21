@@ -26,6 +26,7 @@ import (
 	"github.com/AnNoName1/warhammer40k10thCalc/internal/app"
 )
 
+//	@license.name	MIT
 //	@title			Warhammer 40k 10th Calc API
 //	@version		1.0
 //	@description	API for calculating damage statistics based on 10th Edition rules.

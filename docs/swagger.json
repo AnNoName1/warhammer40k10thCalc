@@ -4,6 +4,9 @@
         "description": "API for calculating damage statistics based on 10th Edition rules.",
         "title": "Warhammer 40k 10th Calc API",
         "contact": {},
+        "license": {
+            "name": "MIT"
+        },
         "version": "1.0"
     },
     "host": "localhost:8080",
@@ -11,6 +14,7 @@
     "paths": {
         "/alive": {
             "get": {
+                "security": [],
                 "description": "Confirm the server is up and responding.",
                 "produces": [
                     "text/plain"
@@ -19,9 +23,16 @@
                     "System"
                 ],
                 "summary": "Health Check",
+                "operationId": "healthCheck",
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed HTTP request",
                         "schema": {
                             "type": "string"
                         }
@@ -31,6 +42,7 @@
         },
         "/damage/calculate": {
             "post": {
+                "security": [],
                 "description": "Calculates statistical damage based on input parameters like attack rolls, modifiers, and defense stats.",
                 "consumes": [
                     "application/json"
@@ -42,6 +54,7 @@
                     "damage"
                 ],
                 "summary": "Calculate Damage",
+                "operationId": "calculateDamage",
                 "parameters": [
                     {
                         "type": "string",
@@ -80,6 +93,7 @@
         },
         "/ready": {
             "get": {
+                "security": [],
                 "description": "Confirm the server is ready to receive traffic (currently same as alive).",
                 "produces": [
                     "text/plain"
@@ -88,9 +102,16 @@
                     "System"
                 ],
                 "summary": "Readiness Check",
+                "operationId": "readinessCheck",
                 "responses": {
                     "200": {
                         "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed HTTP request",
                         "schema": {
                             "type": "string"
                         }

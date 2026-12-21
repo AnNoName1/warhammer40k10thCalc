@@ -133,12 +133,15 @@ host: localhost:8080
 info:
   contact: {}
   description: API for calculating damage statistics based on 10th Edition rules.
+  license:
+    name: MIT
   title: Warhammer 40k 10th Calc API
   version: "1.0"
 paths:
   /alive:
     get:
       description: Confirm the server is up and responding.
+      operationId: healthCheck
       produces:
       - text/plain
       responses:
@@ -146,6 +149,11 @@ paths:
           description: OK
           schema:
             type: string
+        "400":
+          description: Malformed HTTP request
+          schema:
+            type: string
+      security: []
       summary: Health Check
       tags:
       - System
@@ -155,6 +163,7 @@ paths:
       - application/json
       description: Calculates statistical damage based on input parameters like attack
         rolls, modifiers, and defense stats.
+      operationId: calculateDamage
       parameters:
       - description: Request UUID
         in: header
@@ -179,6 +188,7 @@ paths:
             additionalProperties:
               type: string
             type: object
+      security: []
       summary: Calculate Damage
       tags:
       - damage
@@ -186,6 +196,7 @@ paths:
     get:
       description: Confirm the server is ready to receive traffic (currently same
         as alive).
+      operationId: readinessCheck
       produces:
       - text/plain
       responses:
@@ -193,6 +204,11 @@ paths:
           description: OK
           schema:
             type: string
+        "400":
+          description: Malformed HTTP request
+          schema:
+            type: string
+      security: []
       summary: Readiness Check
       tags:
       - System
