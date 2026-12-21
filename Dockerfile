@@ -19,7 +19,7 @@
 # SOFTWARE.
 
 # Stage 1: Build
-ARG GO_VERSION=1.22
+ARG GO_VERSION=1.26.12
 FROM golang:${GO_VERSION}-alpine AS builder
 
 WORKDIR /app
