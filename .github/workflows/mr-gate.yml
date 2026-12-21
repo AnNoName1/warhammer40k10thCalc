@@ -36,6 +36,7 @@ jobs:
       - name: Dependency Vulnerability Check
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0 && govulncheck ./...
       - name: Dependency License Scan
+        if: ${{ !cancelled() }}
         run: go install github.com/google/go-licenses/v2@v2.0.1 && go-licenses check ./...
 
   linting-and-spec:
@@ -55,21 +56,23 @@ jobs:
           go install github.com/swaggo/swag/cmd/swag@v1.16.4
 
       - name: Generate OpenAPI
+        id: generate
         run: swag init -g cmd/WarhammerCalcServer/main.go -o ./spec
 
-      - name: Swagger Lint (Σ)
+      - name: Swagger Lint
         run: |
           npm install -g @redocly/cli
           redocly lint spec/swagger.yaml
 
       - name: golangci-lint
+        if: ${{ !cancelled() }}
         uses: golangci/golangci-lint-action@v8
         with:
           version: v2.16.0
           args: --new-from-rev=${{ github.event.pull_request.base.sha || github.event.before }}
 
       - name: Upload OpenAPI artifact
-        if: ${{ !env.ACT }}
+        if: ${{ !cancelled() && !env.ACT && steps.generate.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: openapi-spec
