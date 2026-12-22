@@ -24,10 +24,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,6 +41,7 @@ import (
 
 type MockCalculator struct {
 	ShouldFail bool
+	Called     bool
 	LastReq    calculator.CombatSimulationRequest
 }
 
@@ -47,6 +50,7 @@ func (m *MockCalculator) CalculateDamageCore(
 	req calculator.CombatSimulationRequest,
 ) (calculator.SimulationResult, error) {
 
+	m.Called = true
 	m.LastReq = req
 
 	if m.ShouldFail {
@@ -282,37 +286,41 @@ func TestRerollContract(t *testing.T) {
 	}
 	const name = "damagerequest.RerollType"
 	schema := spec.Definitions[name]
-	if schema.Type != "string" || !slices.Equal(schema.Enum, []string{"none", "ones", "fail"}) {
+	valid := map[string]calculator.RerollType{
+		"none": calculator.RerollNone,
+		"ones": calculator.RerollOnes,
+		"fail": calculator.RerollFail,
+	}
+	slices.Sort(schema.Enum)
+	if schema.Type != "string" || !slices.Equal(schema.Enum, slices.Sorted(maps.Keys(valid))) {
 		t.Fatalf("unexpected reroll schema: %+v", schema)
 	}
 	rules := spec.Definitions["damagerequest.RulesDTO"].Properties
-	valid := map[string]calculator.RerollType{`"none"`: calculator.RerollNone, `"ones"`: calculator.RerollOnes, `"fail"`: calculator.RerollFail}
 	for i, field := range []string{"hit_reroll", "wound_reroll", "save_reroll"} {
 		if ref := rules[field].Ref; ref != "#/definitions/"+name {
 			t.Errorf("%s: unexpected reference %q", field, ref)
 		}
-		for _, value := range []string{`"none"`, `"ones"`, `"fail"`, `"other"`, `""`, "null", "0", "1", "2"} {
-			want := http.StatusBadRequest
-			expected, ok := valid[value]
-			if ok {
-				want = http.StatusOK
-			}
-			body := strings.Replace(validRequestJSON(), `"rules": {}`, `"rules": {"`+field+`":`+value+`}`, 1)
+		send := func(raw string) (int, *MockCalculator) {
+			body := strings.Replace(validRequestJSON(), `"rules": {}`, `"rules": {"`+field+`":`+raw+`}`, 1)
 			req := httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(body))
 			rr := httptest.NewRecorder()
 			mock := &MockCalculator{}
 			CalculateDamageHandler(mock, zap.NewNop()).ServeHTTP(rr, req)
-			if rr.Code != want {
-				t.Errorf("%s=%s: got %d, want %d", field, value, rr.Code, want)
+			return rr.Code, mock
+		}
+		for value, expected := range valid {
+			code, mock := send(strconv.Quote(value))
+			settings := mock.LastReq.Settings
+			got := [3]calculator.RerollType{settings.HitReroll, settings.WoundReroll, settings.SaveReroll}
+			var want [3]calculator.RerollType
+			want[i] = expected
+			if code != http.StatusOK || !mock.Called || got != want {
+				t.Errorf("%s=%q: status %d, called=%t, rerolls %v, want %v", field, value, code, mock.Called, got, want)
 			}
-			if ok {
-				settings := mock.LastReq.Settings
-				got := [3]calculator.RerollType{settings.HitReroll, settings.WoundReroll, settings.SaveReroll}
-				var mapped [3]calculator.RerollType
-				mapped[i] = expected
-				if got != mapped {
-					t.Errorf("%s=%s: got %v, want %v", field, value, got, mapped)
-				}
+		}
+		for _, raw := range []string{"0", "1", "2", `"1"`, `""`, `"other"`, `"ONES"`, `"fail "`, "null", "true", "[]", "{}"} {
+			if code, mock := send(raw); code != http.StatusBadRequest || mock.Called {
+				t.Errorf("%s=%s: status %d, called=%t; want 400 without calculation", field, raw, code, mock.Called)
 			}
 		}
 	}
