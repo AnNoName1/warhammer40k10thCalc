@@ -21,27 +21,33 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
+
+	damagerequest "github.com/AnNoName1/warhammer40k10thCalc/pkg/models"
 )
 
 // APIError defines a standardized JSON error response.
 type APIError struct {
-	Message     string `json:"message"`
-	RequestUUID string `json:"request_uuid"`
+	Message     string `json:"message" validate:"required"`
+	RequestUUID string `json:"request_uuid" validate:"required"`
 }
 
 // SendError writes an APIError as the JSON response body, setting the
 // Content-Type header and status code. reqID may be empty if none was
 // resolved for the request.
 func SendError(w http.ResponseWriter, reqID string, message string, code int) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-
-	errResp := APIError{
-		Message:     message,
-		RequestUUID: reqID,
+	if err := writePayload(w, code, APIError{Message: message, RequestUUID: reqID}); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
 	}
+}
 
-	_ = json.NewEncoder(w).Encode(errResp)
+func writePayload(w http.ResponseWriter, status int, value any) error {
+	raw, err := damagerequest.MarshalDamageResponse(status, value)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(append(raw, '\n'))
+	return nil
 }

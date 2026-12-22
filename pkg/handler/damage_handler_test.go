@@ -41,6 +41,7 @@ import (
 
 type MockCalculator struct {
 	ShouldFail bool
+	OmitDamage bool
 	Called     bool
 	LastReq    calculator.CombatSimulationRequest
 }
@@ -57,7 +58,12 @@ func (m *MockCalculator) CalculateDamageCore(
 		return calculator.SimulationResult{}, errors.New("core failure")
 	}
 
+	damage := map[int]float64{2: 1.0}
+	if m.OmitDamage {
+		damage = nil
+	}
 	return calculator.SimulationResult{
+		DamageDist:       damage,
 		AverageHits:      5.0,
 		AverageDestroyed: 2.0,
 		HitDist:          map[int]float64{5: 1.0},

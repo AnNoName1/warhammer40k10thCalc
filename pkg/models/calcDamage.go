@@ -33,19 +33,19 @@ import (
 
 // DamageRequestDTO is the structured JSON body
 type DamageRequestDTO struct {
-	Attacker AttackerDTO `json:"attacker"`
-	Target   TargetDTO   `json:"target"`
+	Attacker AttackerDTO `json:"attacker" validate:"required"`
+	Target   TargetDTO   `json:"target" validate:"required"`
 	Rules    RulesDTO    `json:"rules"`
 }
 
 // AttackerDTO includes weapon keywords and roll modifiers.
 type AttackerDTO struct {
-	NumModels     int    `json:"num_models"`
-	AttacksString string `json:"attacks_string"`
-	BS            int    `json:"bs"`
-	S             int    `json:"s"`
+	NumModels     int    `json:"num_models" validate:"required" minimum:"1" example:"1"`
+	AttacksString string `json:"attacks_string" validate:"required" example:"1"`
+	BS            int    `json:"bs" example:"4"`
+	S             int    `json:"s" validate:"required" minimum:"1" example:"4"`
 	AP            int    `json:"ap"`
-	D             string `json:"d"`
+	D             string `json:"d" validate:"required" example:"1"`
 	// Weapon Keywords
 	Blast             bool `json:"blast,omitempty"`
 	SustainedHits     int  `json:"sustained_hits,omitempty"`
@@ -58,13 +58,13 @@ type AttackerDTO struct {
 
 // TargetDTO includes defensive layers and resilience rules.
 type TargetDTO struct {
-	T              int  `json:"t"`
-	Save           int  `json:"save"`
-	WoundsPerModel int  `json:"wounds_per_model"`
-	ModelCount     *int `json:"model_count"`
+	T              int  `json:"t" validate:"required" minimum:"1" example:"4"`
+	Save           int  `json:"save" validate:"required" minimum:"2" example:"3"`
+	WoundsPerModel int  `json:"wounds_per_model" validate:"required" minimum:"1" example:"2"`
+	ModelCount     *int `json:"model_count,omitempty" minimum:"1"`
 	Cover          bool `json:"cover"`
-	Invulnerable   *int `json:"invulnerable,omitempty"`
-	FeelNoPain     *int `json:"feel_no_pain,omitempty"` // FNP (e.g., 6)
+	Invulnerable   *int `json:"invulnerable,omitempty" minimum:"2" maximum:"6"`
+	FeelNoPain     *int `json:"feel_no_pain,omitempty" minimum:"2" maximum:"6"` // FNP (e.g., 6)
 }
 
 type RerollType string
@@ -100,81 +100,28 @@ type RulesDTO struct {
 	SaveReroll   RerollType `json:"save_reroll,omitempty"`
 	SaveModifier int        `json:"save_modifier,omitempty"`
 	// Thresholds allow for rules like "Critical hits on a 5+"
-	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty"`
-	CriticalWoundThreshold int `json:"critical_wound_threshold,omitempty"`
+	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty" enums:"0,2,3,4,5,6"`
+	CriticalWoundThreshold int `json:"critical_wound_threshold,omitempty" enums:"0,2,3,4,5,6"`
 }
 
 func (req *DamageRequestDTO) Validate() error {
-	if err := validateExistence(req); err != nil {
+	raw, err := json.Marshal(req)
+	if err != nil {
 		return err
 	}
-	if err := validateGameLegalRules(req); err != nil {
+	if err = validatePayload(contract.request, raw); err != nil {
 		return err
 	}
-
-	if req.Target.Invulnerable != nil {
-		if *req.Target.Invulnerable < 2 || *req.Target.Invulnerable > 6 {
-			return errors.New("invulnerable save must be between 2+ and 6+")
-		}
-	}
-
-	if req.Target.FeelNoPain != nil {
-		if *req.Target.FeelNoPain < 2 || *req.Target.FeelNoPain > 6 {
-			return errors.New("fnp must be between 2+ and 6+")
-		}
-	}
-
-	if req.Target.ModelCount != nil {
-		if *req.Target.ModelCount <= 0 {
-			return errors.New("target.model_count must be positive")
-		}
-	}
-
-	if req.Rules.CriticalHitThreshold != 0 && (req.Rules.CriticalHitThreshold < 2 || req.Rules.CriticalHitThreshold > 6) {
-		return errors.New("critical hit threshold must be between 2 and 6")
-	}
-	if req.Rules.CriticalWoundThreshold != 0 && (req.Rules.CriticalWoundThreshold < 2 || req.Rules.CriticalWoundThreshold > 6) {
-		return errors.New("critical wound threshold must be between 2 and 6")
-	}
-
-	if req.Attacker.Blast {
-		if req.Target.ModelCount == nil {
-			return errors.New("target.model_count is required for Blast weapons")
-		}
-		if *req.Target.ModelCount <= 0 {
-			return errors.New("target.model_count must be positive for Blast weapons")
-		}
-	}
-
-	return nil
+	return req.validateRules()
 }
 
-func validateExistence(req *DamageRequestDTO) error {
-	if req.Attacker.NumModels <= 0 {
-		return errors.New("attacker.num_models must be positive")
+func (req *DamageRequestDTO) validateRules() error {
+	if req.Attacker.Blast && req.Target.ModelCount == nil {
+		return errors.New("target.model_count is required for Blast weapons")
 	}
-	if req.Attacker.S <= 0 || req.Target.T <= 0 {
-		return errors.New("strength and toughness must be positive")
-	}
-	if req.Target.WoundsPerModel <= 0 {
-		return errors.New("target.wounds_per_model must be positive")
-	}
-	return nil
-}
-
-// validateGameLegalRules rejects values that are impossible under core dice
-// mechanics, regardless of what the caller sends.
-func validateGameLegalRules(req *DamageRequestDTO) error {
-	// BS 1+ is impossible (rolls of 1 always fail). BS 6+ is the worst possible.
 	if !req.Attacker.Torrent && (req.Attacker.BS < 2 || req.Attacker.BS > 6) {
 		return errors.New("bs must be between 2 and 6 (unless Torrent)")
 	}
-
-	// Save 1+ is impossible.
-	if req.Target.Save < 2 {
-		return errors.New("save must be 2+ or higher")
-	}
-
 	return nil
 }
 
@@ -293,24 +240,24 @@ func defaultThreshold(v, fallback int) int {
 }
 
 type DamageResponseDTO struct {
-	Summary       SummaryDTO       `json:"summary"`
-	Distributions DistributionsDTO `json:"distributions"`
+	Summary       SummaryDTO       `json:"summary" validate:"required"`
+	Distributions DistributionsDTO `json:"distributions" validate:"required"`
 
-	Message     string `json:"message"`
+	Message     string `json:"message" validate:"required"`
 	RequestUUID string `json:"request_uuid,omitempty"`
 }
 
 type SummaryDTO struct {
-	AverageHits      float64 `json:"average_hits"`
-	AverageDestroyed float64 `json:"average_destroyed"`
+	AverageHits      float64 `json:"average_hits" validate:"required"`
+	AverageDestroyed float64 `json:"average_destroyed" validate:"required"`
 }
 
 type DistributionsDTO struct {
-	Hits      map[int]float64 `json:"hits"`
-	Wounds    map[int]float64 `json:"wounds"`
-	Saves     map[int]float64 `json:"saves_failed"`
-	Damage    map[int]float64 `json:"damage"`
-	Destroyed map[int]float64 `json:"models_destroyed"`
+	Hits      map[int]float64 `json:"hits" validate:"required"`
+	Wounds    map[int]float64 `json:"wounds" validate:"required"`
+	Saves     map[int]float64 `json:"saves_failed" validate:"required"`
+	Damage    map[int]float64 `json:"damage" validate:"required"`
+	Destroyed map[int]float64 `json:"models_destroyed" validate:"required"`
 }
 
 func MapResultToResponse(res calculator.SimulationResult, uuid string) DamageResponseDTO {

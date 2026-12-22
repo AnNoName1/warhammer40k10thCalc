@@ -89,10 +89,25 @@ const docTemplate = `{
                     "400": {
                         "description": "Invalid input payload",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.APIError"
+                        }
+                    },
+                    "405": {
+                        "description": "Method not allowed",
+                        "schema": {
+                            "$ref": "#/definitions/handler.APIError"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid dice expression",
+                        "schema": {
+                            "$ref": "#/definitions/handler.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Invalid calculation response",
+                        "schema": {
+                            "$ref": "#/definitions/handler.APIError"
                         }
                     }
                 }
@@ -130,22 +145,31 @@ const docTemplate = `{
     "definitions": {
         "damagerequest.AttackerDTO": {
             "type": "object",
+            "required": [
+                "attacks_string",
+                "d",
+                "num_models",
+                "s"
+            ],
             "properties": {
                 "ap": {
                     "type": "integer"
                 },
                 "attacks_string": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1"
                 },
                 "blast": {
                     "description": "Weapon Keywords",
                     "type": "boolean"
                 },
                 "bs": {
-                    "type": "integer"
+                    "type": "integer",
+                    "example": 4
                 },
                 "d": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "1"
                 },
                 "devastating_wounds": {
                     "type": "boolean"
@@ -157,10 +181,14 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "num_models": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 1
                 },
                 "s": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 4
                 },
                 "sustained_hits": {
                     "type": "integer"
@@ -175,6 +203,10 @@ const docTemplate = `{
         },
         "damagerequest.DamageRequestDTO": {
             "type": "object",
+            "required": [
+                "attacker",
+                "target"
+            ],
             "properties": {
                 "attacker": {
                     "$ref": "#/definitions/damagerequest.AttackerDTO"
@@ -189,6 +221,11 @@ const docTemplate = `{
         },
         "damagerequest.DamageResponseDTO": {
             "type": "object",
+            "required": [
+                "distributions",
+                "message",
+                "summary"
+            ],
             "properties": {
                 "distributions": {
                     "$ref": "#/definitions/damagerequest.DistributionsDTO"
@@ -206,6 +243,13 @@ const docTemplate = `{
         },
         "damagerequest.DistributionsDTO": {
             "type": "object",
+            "required": [
+                "damage",
+                "hits",
+                "models_destroyed",
+                "saves_failed",
+                "wounds"
+            ],
             "properties": {
                 "damage": {
                     "type": "object",
@@ -262,10 +306,26 @@ const docTemplate = `{
             "properties": {
                 "critical_hit_threshold": {
                     "description": "Thresholds allow for rules like \"Critical hits on a 5+\"",
-                    "type": "integer"
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6
+                    ]
                 },
                 "critical_wound_threshold": {
-                    "type": "integer"
+                    "type": "integer",
+                    "enum": [
+                        0,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6
+                    ]
                 },
                 "hit_reroll": {
                     "$ref": "#/definitions/damagerequest.RerollType"
@@ -283,6 +343,10 @@ const docTemplate = `{
         },
         "damagerequest.SummaryDTO": {
             "type": "object",
+            "required": [
+                "average_destroyed",
+                "average_hits"
+            ],
             "properties": {
                 "average_destroyed": {
                     "type": "number"
@@ -294,28 +358,59 @@ const docTemplate = `{
         },
         "damagerequest.TargetDTO": {
             "type": "object",
+            "required": [
+                "save",
+                "t",
+                "wounds_per_model"
+            ],
             "properties": {
                 "cover": {
                     "type": "boolean"
                 },
                 "feel_no_pain": {
                     "description": "FNP (e.g., 6)",
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 6,
+                    "minimum": 2
                 },
                 "invulnerable": {
-                    "type": "integer"
+                    "type": "integer",
+                    "maximum": 6,
+                    "minimum": 2
                 },
                 "model_count": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1
                 },
                 "save": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 2,
+                    "example": 3
                 },
                 "t": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 4
                 },
                 "wounds_per_model": {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 2
+                }
+            }
+        },
+        "handler.APIError": {
+            "type": "object",
+            "required": [
+                "message",
+                "request_uuid"
+            ],
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "request_uuid": {
+                    "type": "string"
                 }
             }
         }
