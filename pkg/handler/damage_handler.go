@@ -47,7 +47,10 @@ type DamageCalculator interface {
 //	@Param			X-Request-ID	header		string							false	"Request UUID"
 //	@Param			request			body		damagerequest.DamageRequestDTO	true	"Calculation Parameters"
 //	@Success		200				{object}	damagerequest.DamageResponseDTO
-//	@Failure		400				{object}	map[string]string	"Invalid input payload"
+//	@Failure		400				{object}	APIError	"Invalid input payload"
+//	@Failure		405				{object}	APIError	"Method not allowed"
+//	@Failure		422				{object}	APIError	"Invalid dice expression"
+//	@Failure		500				{object}	APIError	"Invalid calculation response"
 //	@Router			/damage/calculate [post]
 //	@ID				calculateDamage
 func CalculateDamageHandler(calculator DamageCalculator, log *zap.Logger) http.HandlerFunc {

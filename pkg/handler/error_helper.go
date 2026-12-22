@@ -27,8 +27,8 @@ import (
 
 // APIError defines a standardized JSON error response.
 type APIError struct {
-	Message     string `json:"message"`
-	RequestUUID string `json:"request_uuid"`
+	Message     string `json:"message" validate:"required"`
+	RequestUUID string `json:"request_uuid" validate:"required"`
 }
 
 // SendError writes an APIError as the JSON response body, setting the

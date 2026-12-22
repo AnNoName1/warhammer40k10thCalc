@@ -5,13 +5,16 @@ definitions:
       ap:
         type: integer
       attacks_string:
+        example: "1"
         type: string
       blast:
         description: Weapon Keywords
         type: boolean
       bs:
+        example: 4
         type: integer
       d:
+        example: "1"
         type: string
       devastating_wounds:
         type: boolean
@@ -20,8 +23,12 @@ definitions:
       lethal_hits:
         type: boolean
       num_models:
+        example: 1
+        minimum: 1
         type: integer
       s:
+        example: 4
+        minimum: 1
         type: integer
       sustained_hits:
         type: integer
@@ -29,6 +36,11 @@ definitions:
         type: boolean
       wound_modifier:
         type: integer
+    required:
+    - attacks_string
+    - d
+    - num_models
+    - s
     type: object
   damagerequest.DamageRequestDTO:
     properties:
@@ -38,6 +50,9 @@ definitions:
         $ref: '#/definitions/damagerequest.RulesDTO'
       target:
         $ref: '#/definitions/damagerequest.TargetDTO'
+    required:
+    - attacker
+    - target
     type: object
   damagerequest.DamageResponseDTO:
     properties:
@@ -49,6 +64,10 @@ definitions:
         type: string
       summary:
         $ref: '#/definitions/damagerequest.SummaryDTO'
+    required:
+    - distributions
+    - message
+    - summary
     type: object
   damagerequest.DistributionsDTO:
     properties:
@@ -77,6 +96,12 @@ definitions:
           format: float64
           type: number
         type: object
+    required:
+    - damage
+    - hits
+    - models_destroyed
+    - saves_failed
+    - wounds
     type: object
   damagerequest.RerollType:
     enum:
@@ -92,8 +117,22 @@ definitions:
     properties:
       critical_hit_threshold:
         description: Thresholds allow for rules like "Critical hits on a 5+"
+        enum:
+        - 0
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
         type: integer
       critical_wound_threshold:
+        enum:
+        - 0
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
         type: integer
       hit_reroll:
         $ref: '#/definitions/damagerequest.RerollType'
@@ -110,6 +149,9 @@ definitions:
         type: number
       average_hits:
         type: number
+    required:
+    - average_destroyed
+    - average_hits
     type: object
   damagerequest.TargetDTO:
     properties:
@@ -117,17 +159,42 @@ definitions:
         type: boolean
       feel_no_pain:
         description: FNP (e.g., 6)
+        maximum: 6
+        minimum: 2
         type: integer
       invulnerable:
+        maximum: 6
+        minimum: 2
         type: integer
       model_count:
+        minimum: 1
         type: integer
       save:
+        example: 3
+        minimum: 2
         type: integer
       t:
+        example: 4
+        minimum: 1
         type: integer
       wounds_per_model:
+        example: 2
+        minimum: 1
         type: integer
+    required:
+    - save
+    - t
+    - wounds_per_model
+    type: object
+  handler.APIError:
+    properties:
+      message:
+        type: string
+      request_uuid:
+        type: string
+    required:
+    - message
+    - request_uuid
     type: object
 host: localhost:8080
 info:
@@ -186,9 +253,19 @@ paths:
         "400":
           description: Invalid input payload
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/handler.APIError'
+        "405":
+          description: Method not allowed
+          schema:
+            $ref: '#/definitions/handler.APIError'
+        "422":
+          description: Invalid dice expression
+          schema:
+            $ref: '#/definitions/handler.APIError'
+        "500":
+          description: Invalid calculation response
+          schema:
+            $ref: '#/definitions/handler.APIError'
       security: []
       summary: Calculate Damage
       tags:

@@ -33,19 +33,19 @@ import (
 
 // DamageRequestDTO is the structured JSON body
 type DamageRequestDTO struct {
-	Attacker AttackerDTO `json:"attacker"`
-	Target   TargetDTO   `json:"target"`
+	Attacker AttackerDTO `json:"attacker" validate:"required"`
+	Target   TargetDTO   `json:"target" validate:"required"`
 	Rules    RulesDTO    `json:"rules"`
 }
 
 // AttackerDTO includes weapon keywords and roll modifiers.
 type AttackerDTO struct {
-	NumModels     int    `json:"num_models"`
-	AttacksString string `json:"attacks_string"`
-	BS            int    `json:"bs"`
-	S             int    `json:"s"`
+	NumModels     int    `json:"num_models" validate:"required" minimum:"1" example:"1"`
+	AttacksString string `json:"attacks_string" validate:"required" example:"1"`
+	BS            int    `json:"bs" example:"4"`
+	S             int    `json:"s" validate:"required" minimum:"1" example:"4"`
 	AP            int    `json:"ap"`
-	D             string `json:"d"`
+	D             string `json:"d" validate:"required" example:"1"`
 	// Weapon Keywords
 	Blast             bool `json:"blast,omitempty"`
 	SustainedHits     int  `json:"sustained_hits,omitempty"`
@@ -58,13 +58,13 @@ type AttackerDTO struct {
 
 // TargetDTO includes defensive layers and resilience rules.
 type TargetDTO struct {
-	T              int  `json:"t"`
-	Save           int  `json:"save"`
-	WoundsPerModel int  `json:"wounds_per_model"`
-	ModelCount     *int `json:"model_count"`
+	T              int  `json:"t" validate:"required" minimum:"1" example:"4"`
+	Save           int  `json:"save" validate:"required" minimum:"2" example:"3"`
+	WoundsPerModel int  `json:"wounds_per_model" validate:"required" minimum:"1" example:"2"`
+	ModelCount     *int `json:"model_count" minimum:"1"`
 	Cover          bool `json:"cover"`
-	Invulnerable   *int `json:"invulnerable,omitempty"`
-	FeelNoPain     *int `json:"feel_no_pain,omitempty"` // FNP (e.g., 6)
+	Invulnerable   *int `json:"invulnerable,omitempty" minimum:"2" maximum:"6"`
+	FeelNoPain     *int `json:"feel_no_pain,omitempty" minimum:"2" maximum:"6"` // FNP (e.g., 6)
 }
 
 type RerollType string
@@ -100,8 +100,8 @@ type RulesDTO struct {
 	SaveReroll   RerollType `json:"save_reroll,omitempty"`
 	SaveModifier int        `json:"save_modifier,omitempty"`
 	// Thresholds allow for rules like "Critical hits on a 5+"
-	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty"`
-	CriticalWoundThreshold int `json:"critical_wound_threshold,omitempty"`
+	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty" enums:"0,2,3,4,5,6"`
+	CriticalWoundThreshold int `json:"critical_wound_threshold,omitempty" enums:"0,2,3,4,5,6"`
 }
 
 func (req *DamageRequestDTO) Validate() error {
@@ -293,24 +293,24 @@ func defaultThreshold(v, fallback int) int {
 }
 
 type DamageResponseDTO struct {
-	Summary       SummaryDTO       `json:"summary"`
-	Distributions DistributionsDTO `json:"distributions"`
+	Summary       SummaryDTO       `json:"summary" validate:"required"`
+	Distributions DistributionsDTO `json:"distributions" validate:"required"`
 
-	Message     string `json:"message"`
+	Message     string `json:"message" validate:"required"`
 	RequestUUID string `json:"request_uuid,omitempty"`
 }
 
 type SummaryDTO struct {
-	AverageHits      float64 `json:"average_hits"`
-	AverageDestroyed float64 `json:"average_destroyed"`
+	AverageHits      float64 `json:"average_hits" validate:"required"`
+	AverageDestroyed float64 `json:"average_destroyed" validate:"required"`
 }
 
 type DistributionsDTO struct {
-	Hits      map[int]float64 `json:"hits"`
-	Wounds    map[int]float64 `json:"wounds"`
-	Saves     map[int]float64 `json:"saves_failed"`
-	Damage    map[int]float64 `json:"damage"`
-	Destroyed map[int]float64 `json:"models_destroyed"`
+	Hits      map[int]float64 `json:"hits" validate:"required"`
+	Wounds    map[int]float64 `json:"wounds" validate:"required"`
+	Saves     map[int]float64 `json:"saves_failed" validate:"required"`
+	Damage    map[int]float64 `json:"damage" validate:"required"`
+	Destroyed map[int]float64 `json:"models_destroyed" validate:"required"`
 }
 
 func MapResultToResponse(res calculator.SimulationResult, uuid string) DamageResponseDTO {
