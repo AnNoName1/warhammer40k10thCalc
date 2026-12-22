@@ -326,20 +326,29 @@ func TestRerollContract(t *testing.T) {
 	}
 }
 
-func TestUnknownRerollCannotMapToDomain(t *testing.T) {
-	var dto damagerequest.DamageRequestDTO
-	if err := json.Unmarshal([]byte(validRequestJSON()), &dto); err != nil {
-		t.Fatal(err)
+func TestRerollMapping(t *testing.T) {
+	var base damagerequest.DamageRequestDTO
+	if err := json.Unmarshal([]byte(validRequestJSON()), &base); err != nil {
+		t.Fatalf("decode valid request: %v", err)
 	}
-	req, err := dto.ToDomain()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if req.Settings.HitReroll != calculator.RerollNone || req.Settings.WoundReroll != calculator.RerollNone || req.Settings.SaveReroll != calculator.RerollNone {
-		t.Fatal("missing rerolls must default to none")
-	}
-	dto.Rules.HitReroll = "unknown"
-	if _, err := dto.ToDomain(); err == nil {
-		t.Fatal("expected invalid reroll error")
-	}
+
+	t.Run("omitted rerolls default to none", func(t *testing.T) {
+		dto := base
+		req, err := dto.ToDomain()
+		if err != nil {
+			t.Fatalf("map omitted rerolls: %v", err)
+		}
+		s := req.Settings
+		if s.HitReroll != calculator.RerollNone || s.WoundReroll != calculator.RerollNone || s.SaveReroll != calculator.RerollNone {
+			t.Errorf("got hit=%v, wound=%v, save=%v; want none for all", s.HitReroll, s.WoundReroll, s.SaveReroll)
+		}
+	})
+
+	t.Run("unknown hit reroll is rejected", func(t *testing.T) {
+		dto := base
+		dto.Rules.HitReroll = "unknown"
+		if req, err := dto.ToDomain(); err == nil {
+			t.Errorf("hit_reroll=%q mapped to %v without error; want rejection", dto.Rules.HitReroll, req.Settings.HitReroll)
+		}
+	})
 }
