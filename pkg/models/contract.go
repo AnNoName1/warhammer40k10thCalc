@@ -88,16 +88,36 @@ func validatePayload(schema *jsonschema.Schema, raw []byte) error {
 	return schema.Validate(value)
 }
 
+func keepDeclaredProperties(schema *jsonschema.Schema, value any) {
+	if schema.Ref != nil {
+		schema = schema.Ref
+	}
+	object, ok := value.(map[string]any)
+	if !ok || len(schema.Properties) == 0 {
+		return
+	}
+	for key, child := range object {
+		prop, declared := schema.Properties[key]
+		if !declared {
+			delete(object, key)
+			continue
+		}
+		keepDeclaredProperties(prop, child)
+	}
+}
+
 func DecodeDamageRequest(body io.Reader) (DamageRequestDTO, error) {
-	var raw json.RawMessage
-	dec := json.NewDecoder(body)
-	if err := dec.Decode(&raw); err != nil {
+	value, err := jsonschema.UnmarshalJSON(body)
+	if err != nil {
 		return DamageRequestDTO{}, err
 	}
-	if _, err := dec.Token(); err != io.EOF {
-		return DamageRequestDTO{}, fmt.Errorf("expected a single JSON request")
+	if err = contract.request.Validate(value); err != nil {
+		return DamageRequestDTO{}, err
 	}
-	if err := validatePayload(contract.request, raw); err != nil {
+	// encoding/json folds case when matching fields, but Swagger property names are case-sensitive.
+	keepDeclaredProperties(contract.request, value)
+	raw, err := json.Marshal(value)
+	if err != nil {
 		return DamageRequestDTO{}, err
 	}
 	var dto DamageRequestDTO

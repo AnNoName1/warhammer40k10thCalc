@@ -151,3 +151,14 @@ func TestDirectDTOValidation(t *testing.T) {
 		t.Error("accepted save=1, want schema error")
 	}
 }
+
+func TestDamageRequestUsesExactPropertyNames(t *testing.T) {
+	body := strings.Replace(validRequestJSON(), `"num_models": 1`, `"num_models": 1, "NUM_MODELS": 0`, 1)
+	dto, err := damagerequest.DecodeDamageRequest(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dto.Attacker.NumModels != 1 {
+		t.Errorf("num_models=%d, want 1 despite unrelated NUM_MODELS", dto.Attacker.NumModels)
+	}
+}
