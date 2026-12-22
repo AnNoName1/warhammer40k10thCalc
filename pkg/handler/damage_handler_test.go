@@ -26,6 +26,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -258,4 +261,42 @@ func TestCalculateDamageHandler_ValidationDeepDive(t *testing.T) {
 			t.Errorf("expected 400 for negative strength, got %d", rr.Code)
 		}
 	})
+}
+
+func TestRerollContract(t *testing.T) {
+	data, err := os.ReadFile("../../docs/swagger.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Definitions map[string]struct {
+			Properties map[string]struct {
+				Type string
+				Enum []string
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatal(err)
+	}
+	rules := spec.Definitions["damagerequest.RulesDTO"].Properties
+	for _, field := range []string{"hit_reroll", "wound_reroll", "save_reroll"} {
+		prop := rules[field]
+		if prop.Type != "string" || !slices.Equal(prop.Enum, []string{"none", "ones", "fail"}) {
+			t.Errorf("%s: unexpected Swagger schema %+v", field, prop)
+		}
+		for _, value := range []string{`"none"`, `"ones"`, `"fail"`, `"other"`, "0", "1", "2"} {
+			want := http.StatusBadRequest
+			if slices.Contains([]string{`"none"`, `"ones"`, `"fail"`}, value) {
+				want = http.StatusOK
+			}
+			body := strings.Replace(validRequestJSON(), `"rules": {}`, `"rules": {"`+field+`":`+value+`}`, 1)
+			req := httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(body))
+			rr := httptest.NewRecorder()
+			CalculateDamageHandler(&MockCalculator{}, zap.NewNop()).ServeHTTP(rr, req)
+			if rr.Code != want {
+				t.Errorf("%s=%s: got %d, want %d", field, value, rr.Code, want)
+			}
+		}
+	}
 }

@@ -68,9 +68,9 @@ type TargetDTO struct {
 
 // RulesDTO handles rerolls, global modifiers, and critical thresholds.
 type RulesDTO struct {
-	HitReroll    calculator.RerollType `json:"hit_reroll,omitempty"`
-	WoundReroll  calculator.RerollType `json:"wound_reroll,omitempty"`
-	SaveReroll   calculator.RerollType `json:"save_reroll,omitempty"`
+	HitReroll    calculator.RerollType `json:"hit_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
+	WoundReroll  calculator.RerollType `json:"wound_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
+	SaveReroll   calculator.RerollType `json:"save_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
 	SaveModifier int                   `json:"save_modifier,omitempty"`
 	// Thresholds allow for rules like "Critical hits on a 5+"
 	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty"`

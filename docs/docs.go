@@ -128,19 +128,6 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "calculator.RerollType": {
-            "type": "integer",
-            "enum": [
-                0,
-                1,
-                2
-            ],
-            "x-enum-varnames": [
-                "RerollNone",
-                "RerollOnes",
-                "RerollFail"
-            ]
-        },
         "damagerequest.AttackerDTO": {
             "type": "object",
             "properties": {
@@ -268,16 +255,31 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "hit_reroll": {
-                    "$ref": "#/definitions/calculator.RerollType"
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "ones",
+                        "fail"
+                    ]
                 },
                 "save_modifier": {
                     "type": "integer"
                 },
                 "save_reroll": {
-                    "$ref": "#/definitions/calculator.RerollType"
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "ones",
+                        "fail"
+                    ]
                 },
                 "wound_reroll": {
-                    "$ref": "#/definitions/calculator.RerollType"
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "ones",
+                        "fail"
+                    ]
                 }
             }
         },
