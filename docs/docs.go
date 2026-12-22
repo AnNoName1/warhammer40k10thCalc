@@ -244,6 +244,19 @@ const docTemplate = `{
                 }
             }
         },
+        "damagerequest.RerollType": {
+            "type": "string",
+            "enum": [
+                "none",
+                "ones",
+                "fail"
+            ],
+            "x-enum-varnames": [
+                "RerollNone",
+                "RerollOnes",
+                "RerollFail"
+            ]
+        },
         "damagerequest.RulesDTO": {
             "type": "object",
             "properties": {
@@ -255,31 +268,16 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "hit_reroll": {
-                    "type": "string",
-                    "enum": [
-                        "none",
-                        "ones",
-                        "fail"
-                    ]
+                    "$ref": "#/definitions/damagerequest.RerollType"
                 },
                 "save_modifier": {
                     "type": "integer"
                 },
                 "save_reroll": {
-                    "type": "string",
-                    "enum": [
-                        "none",
-                        "ones",
-                        "fail"
-                    ]
+                    "$ref": "#/definitions/damagerequest.RerollType"
                 },
                 "wound_reroll": {
-                    "type": "string",
-                    "enum": [
-                        "none",
-                        "ones",
-                        "fail"
-                    ]
+                    "$ref": "#/definitions/damagerequest.RerollType"
                 }
             }
         },

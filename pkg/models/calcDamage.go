@@ -21,6 +21,7 @@
 package damagerequest
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -66,12 +67,38 @@ type TargetDTO struct {
 	FeelNoPain     *int `json:"feel_no_pain,omitempty"` // FNP (e.g., 6)
 }
 
+type RerollType string
+
+const (
+	RerollNone RerollType = "none"
+	RerollOnes RerollType = "ones"
+	RerollFail RerollType = "fail"
+)
+
+var domainRerolls = map[RerollType]calculator.RerollType{
+	RerollNone: calculator.RerollNone,
+	RerollOnes: calculator.RerollOnes,
+	RerollFail: calculator.RerollFail,
+}
+
+func (r *RerollType) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	if _, ok := domainRerolls[RerollType(value)]; !ok {
+		return fmt.Errorf("unknown reroll %q", value)
+	}
+	*r = RerollType(value)
+	return nil
+}
+
 // RulesDTO handles rerolls, global modifiers, and critical thresholds.
 type RulesDTO struct {
-	HitReroll    calculator.RerollType `json:"hit_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
-	WoundReroll  calculator.RerollType `json:"wound_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
-	SaveReroll   calculator.RerollType `json:"save_reroll,omitempty" swaggertype:"string" enums:"none,ones,fail"`
-	SaveModifier int                   `json:"save_modifier,omitempty"`
+	HitReroll    RerollType `json:"hit_reroll,omitempty"`
+	WoundReroll  RerollType `json:"wound_reroll,omitempty"`
+	SaveReroll   RerollType `json:"save_reroll,omitempty"`
+	SaveModifier int        `json:"save_modifier,omitempty"`
 	// Thresholds allow for rules like "Critical hits on a 5+"
 	CriticalHitThreshold   int `json:"critical_hit_threshold,omitempty"`
 	CriticalWoundThreshold int `json:"critical_wound_threshold,omitempty"`
@@ -201,6 +228,11 @@ func ParseDiceString(input string) (calculator.DiceRoll, error) {
 
 // --- Converter (The Mapper) ---
 func (req *DamageRequestDTO) ToDomain() (calculator.CombatSimulationRequest, error) {
+	for _, r := range []RerollType{req.Rules.HitReroll, req.Rules.WoundReroll, req.Rules.SaveReroll} {
+		if _, ok := domainRerolls[r]; r != "" && !ok {
+			return calculator.CombatSimulationRequest{}, fmt.Errorf("unknown reroll %q", r)
+		}
+	}
 	critHit := defaultThreshold(req.Rules.CriticalHitThreshold, 6)
 	critWound := defaultThreshold(req.Rules.CriticalWoundThreshold, 6)
 
@@ -238,9 +270,9 @@ func (req *DamageRequestDTO) ToDomain() (calculator.CombatSimulationRequest, err
 			HasCover:       req.Target.Cover,
 		},
 		Settings: calculator.SimulationSettings{
-			HitReroll:              req.Rules.HitReroll,
-			WoundReroll:            req.Rules.WoundReroll,
-			SaveReroll:             req.Rules.SaveReroll,
+			HitReroll:              domainRerolls[req.Rules.HitReroll],
+			WoundReroll:            domainRerolls[req.Rules.WoundReroll],
+			SaveReroll:             domainRerolls[req.Rules.SaveReroll],
 			SaveModifier:           req.Rules.SaveModifier,
 			CriticalHitThreshold:   critHit,
 			CriticalWoundThreshold: critWound,

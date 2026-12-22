@@ -270,33 +270,68 @@ func TestRerollContract(t *testing.T) {
 	}
 	var spec struct {
 		Definitions map[string]struct {
+			Type       string
+			Enum       []string
 			Properties map[string]struct {
-				Type string
-				Enum []string
+				Ref string `json:"$ref"`
 			}
 		}
 	}
 	if err := json.Unmarshal(data, &spec); err != nil {
 		t.Fatal(err)
 	}
+	const name = "damagerequest.RerollType"
+	schema := spec.Definitions[name]
+	if schema.Type != "string" || !slices.Equal(schema.Enum, []string{"none", "ones", "fail"}) {
+		t.Fatalf("unexpected reroll schema: %+v", schema)
+	}
 	rules := spec.Definitions["damagerequest.RulesDTO"].Properties
-	for _, field := range []string{"hit_reroll", "wound_reroll", "save_reroll"} {
-		prop := rules[field]
-		if prop.Type != "string" || !slices.Equal(prop.Enum, []string{"none", "ones", "fail"}) {
-			t.Errorf("%s: unexpected Swagger schema %+v", field, prop)
+	valid := map[string]calculator.RerollType{`"none"`: calculator.RerollNone, `"ones"`: calculator.RerollOnes, `"fail"`: calculator.RerollFail}
+	for i, field := range []string{"hit_reroll", "wound_reroll", "save_reroll"} {
+		if ref := rules[field].Ref; ref != "#/definitions/"+name {
+			t.Errorf("%s: unexpected reference %q", field, ref)
 		}
-		for _, value := range []string{`"none"`, `"ones"`, `"fail"`, `"other"`, "0", "1", "2"} {
+		for _, value := range []string{`"none"`, `"ones"`, `"fail"`, `"other"`, `""`, "null", "0", "1", "2"} {
 			want := http.StatusBadRequest
-			if slices.Contains([]string{`"none"`, `"ones"`, `"fail"`}, value) {
+			expected, ok := valid[value]
+			if ok {
 				want = http.StatusOK
 			}
 			body := strings.Replace(validRequestJSON(), `"rules": {}`, `"rules": {"`+field+`":`+value+`}`, 1)
 			req := httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(body))
 			rr := httptest.NewRecorder()
-			CalculateDamageHandler(&MockCalculator{}, zap.NewNop()).ServeHTTP(rr, req)
+			mock := &MockCalculator{}
+			CalculateDamageHandler(mock, zap.NewNop()).ServeHTTP(rr, req)
 			if rr.Code != want {
 				t.Errorf("%s=%s: got %d, want %d", field, value, rr.Code, want)
 			}
+			if ok {
+				settings := mock.LastReq.Settings
+				got := [3]calculator.RerollType{settings.HitReroll, settings.WoundReroll, settings.SaveReroll}
+				var mapped [3]calculator.RerollType
+				mapped[i] = expected
+				if got != mapped {
+					t.Errorf("%s=%s: got %v, want %v", field, value, got, mapped)
+				}
+			}
 		}
+	}
+}
+
+func TestUnknownRerollCannotMapToDomain(t *testing.T) {
+	var dto damagerequest.DamageRequestDTO
+	if err := json.Unmarshal([]byte(validRequestJSON()), &dto); err != nil {
+		t.Fatal(err)
+	}
+	req, err := dto.ToDomain()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Settings.HitReroll != calculator.RerollNone || req.Settings.WoundReroll != calculator.RerollNone || req.Settings.SaveReroll != calculator.RerollNone {
+		t.Fatal("missing rerolls must default to none")
+	}
+	dto.Rules.HitReroll = "unknown"
+	if _, err := dto.ToDomain(); err == nil {
+		t.Fatal("expected invalid reroll error")
 	}
 }

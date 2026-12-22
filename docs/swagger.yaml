@@ -78,6 +78,16 @@ definitions:
           type: number
         type: object
     type: object
+  damagerequest.RerollType:
+    enum:
+    - none
+    - ones
+    - fail
+    type: string
+    x-enum-varnames:
+    - RerollNone
+    - RerollOnes
+    - RerollFail
   damagerequest.RulesDTO:
     properties:
       critical_hit_threshold:
@@ -86,25 +96,13 @@ definitions:
       critical_wound_threshold:
         type: integer
       hit_reroll:
-        enum:
-        - none
-        - ones
-        - fail
-        type: string
+        $ref: '#/definitions/damagerequest.RerollType'
       save_modifier:
         type: integer
       save_reroll:
-        enum:
-        - none
-        - ones
-        - fail
-        type: string
+        $ref: '#/definitions/damagerequest.RerollType'
       wound_reroll:
-        enum:
-        - none
-        - ones
-        - fail
-        type: string
+        $ref: '#/definitions/damagerequest.RerollType'
     type: object
   damagerequest.SummaryDTO:
     properties:
