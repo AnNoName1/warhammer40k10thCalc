@@ -21,8 +21,6 @@
 package handler
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 
 	"go.uber.org/zap"
@@ -62,27 +60,10 @@ func CalculateDamageHandler(calculator DamageCalculator, log *zap.Logger) http.H
 
 		reqID := middleware.GetRequestID(r.Context())
 
-		var dto damagerequest.DamageRequestDTO
-
-		if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
-			msg := "Malformed JSON or invalid data types"
-			if err == io.EOF {
-				msg = "Request body cannot be empty"
-			}
-			log.Warn("JSON decode error",
-				zap.String("request_id", reqID),
-				zap.Error(err),
-			)
-			SendError(w, reqID, msg, http.StatusBadRequest)
-			return
-		}
-
-		if err := dto.Validate(); err != nil {
-			log.Warn("validation failed",
-				zap.String("request_id", reqID),
-				zap.Error(err),
-			)
-			SendError(w, reqID, err.Error(), http.StatusBadRequest)
+		dto, err := damagerequest.DecodeDamageRequest(r.Body)
+		if err != nil {
+			log.Warn("invalid damage request", zap.String("request_id", reqID), zap.Error(err))
+			SendError(w, reqID, "Invalid damage request", http.StatusBadRequest)
 			return
 		}
 
@@ -108,13 +89,9 @@ func CalculateDamageHandler(calculator DamageCalculator, log *zap.Logger) http.H
 
 		resp := damagerequest.MapResultToResponse(result, reqID)
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		if err := json.NewEncoder(w).Encode(resp); err != nil {
-			log.Error("JSON encode error",
-				zap.String("request_id", reqID),
-				zap.Error(err),
-			)
+		if err := writePayload(w, http.StatusOK, resp); err != nil {
+			log.Error("invalid calculation response", zap.String("request_id", reqID), zap.Error(err))
+			SendError(w, reqID, "Invalid calculation response", http.StatusInternalServerError)
 		}
 	}
 }

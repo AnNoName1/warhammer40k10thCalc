@@ -61,7 +61,7 @@ type TargetDTO struct {
 	T              int  `json:"t" validate:"required" minimum:"1" example:"4"`
 	Save           int  `json:"save" validate:"required" minimum:"2" example:"3"`
 	WoundsPerModel int  `json:"wounds_per_model" validate:"required" minimum:"1" example:"2"`
-	ModelCount     *int `json:"model_count" minimum:"1"`
+	ModelCount     *int `json:"model_count,omitempty" minimum:"1"`
 	Cover          bool `json:"cover"`
 	Invulnerable   *int `json:"invulnerable,omitempty" minimum:"2" maximum:"6"`
 	FeelNoPain     *int `json:"feel_no_pain,omitempty" minimum:"2" maximum:"6"` // FNP (e.g., 6)
@@ -105,76 +105,23 @@ type RulesDTO struct {
 }
 
 func (req *DamageRequestDTO) Validate() error {
-	if err := validateExistence(req); err != nil {
+	raw, err := json.Marshal(req)
+	if err != nil {
 		return err
 	}
-	if err := validateGameLegalRules(req); err != nil {
+	if err = validatePayload(contract.request, raw); err != nil {
 		return err
 	}
-
-	if req.Target.Invulnerable != nil {
-		if *req.Target.Invulnerable < 2 || *req.Target.Invulnerable > 6 {
-			return errors.New("invulnerable save must be between 2+ and 6+")
-		}
-	}
-
-	if req.Target.FeelNoPain != nil {
-		if *req.Target.FeelNoPain < 2 || *req.Target.FeelNoPain > 6 {
-			return errors.New("fnp must be between 2+ and 6+")
-		}
-	}
-
-	if req.Target.ModelCount != nil {
-		if *req.Target.ModelCount <= 0 {
-			return errors.New("target.model_count must be positive")
-		}
-	}
-
-	if req.Rules.CriticalHitThreshold != 0 && (req.Rules.CriticalHitThreshold < 2 || req.Rules.CriticalHitThreshold > 6) {
-		return errors.New("critical hit threshold must be between 2 and 6")
-	}
-	if req.Rules.CriticalWoundThreshold != 0 && (req.Rules.CriticalWoundThreshold < 2 || req.Rules.CriticalWoundThreshold > 6) {
-		return errors.New("critical wound threshold must be between 2 and 6")
-	}
-
-	if req.Attacker.Blast {
-		if req.Target.ModelCount == nil {
-			return errors.New("target.model_count is required for Blast weapons")
-		}
-		if *req.Target.ModelCount <= 0 {
-			return errors.New("target.model_count must be positive for Blast weapons")
-		}
-	}
-
-	return nil
+	return req.validateRules()
 }
 
-func validateExistence(req *DamageRequestDTO) error {
-	if req.Attacker.NumModels <= 0 {
-		return errors.New("attacker.num_models must be positive")
+func (req *DamageRequestDTO) validateRules() error {
+	if req.Attacker.Blast && req.Target.ModelCount == nil {
+		return errors.New("target.model_count is required for Blast weapons")
 	}
-	if req.Attacker.S <= 0 || req.Target.T <= 0 {
-		return errors.New("strength and toughness must be positive")
-	}
-	if req.Target.WoundsPerModel <= 0 {
-		return errors.New("target.wounds_per_model must be positive")
-	}
-	return nil
-}
-
-// validateGameLegalRules rejects values that are impossible under core dice
-// mechanics, regardless of what the caller sends.
-func validateGameLegalRules(req *DamageRequestDTO) error {
-	// BS 1+ is impossible (rolls of 1 always fail). BS 6+ is the worst possible.
 	if !req.Attacker.Torrent && (req.Attacker.BS < 2 || req.Attacker.BS > 6) {
 		return errors.New("bs must be between 2 and 6 (unless Torrent)")
 	}
-
-	// Save 1+ is impossible.
-	if req.Target.Save < 2 {
-		return errors.New("save must be 2+ or higher")
-	}
-
 	return nil
 }
 

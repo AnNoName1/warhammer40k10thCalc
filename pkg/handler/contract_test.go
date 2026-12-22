@@ -26,9 +26,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
+	damagerequest "github.com/AnNoName1/warhammer40k10thCalc/pkg/models"
 	"github.com/go-openapi/spec"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.uber.org/zap"
 
 	"github.com/AnNoName1/warhammer40k10thCalc/internal/calculator"
@@ -43,10 +46,10 @@ func TestSwaggerDamageExample(t *testing.T) {
 	if err = json.Unmarshal(data, &api); err != nil {
 		t.Fatal(err)
 	}
+	const path = "/damage/calculate"
 	if err = spec.ExpandSpec(&api, nil); err != nil {
 		t.Fatal(err)
 	}
-	const path = "/damage/calculate"
 	post := api.Paths.Paths[path].Post
 	if post == nil {
 		t.Fatal("missing damage POST")
@@ -70,6 +73,27 @@ func TestSwaggerDamageExample(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("Swagger request %s returned %d: %s", raw, rr.Code, rr.Body)
 	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft4)
+	const url = "https://test.invalid/swagger.json"
+	if err := c.AddResource(url, doc); err != nil {
+		t.Fatal(err)
+	}
+	response, err := c.Compile(url + "#/paths/~1damage~1calculate/post/responses/200/schema")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := jsonschema.UnmarshalJSON(rr.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Validate(actual); err != nil {
+		t.Fatalf("response violates published schema: %v", err)
+	}
 }
 
 func exampleObject(schema spec.Schema) map[string]any {
@@ -85,4 +109,45 @@ func exampleObject(schema spec.Schema) map[string]any {
 		}
 	}
 	return object
+}
+
+func TestInvalidDamagePayloads(t *testing.T) {
+	valid := validRequestJSON()
+	for name, body := range map[string]string{
+		"null boolean":    strings.Replace(valid, `"ap": 0`, `"blast": null`, 1),
+		"second document": valid + "{}",
+		"missing dice":    strings.Replace(valid, `"attacks_string": "1",`, "", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			mock := &MockCalculator{}
+			rr := httptest.NewRecorder()
+			CalculateDamageHandler(mock, zap.NewNop()).ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(body)))
+			if rr.Code != http.StatusBadRequest || mock.Called {
+				t.Errorf("status=%d called=%t, want 400 before calculation", rr.Code, mock.Called)
+			}
+		})
+	}
+}
+
+func TestInvalidDamageResponse(t *testing.T) {
+	rr := httptest.NewRecorder()
+	CalculateDamageHandler(&MockCalculator{OmitDamage: true}, zap.NewNop()).ServeHTTP(rr, httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(validRequestJSON())))
+	var failure APIError
+	if err := json.Unmarshal(rr.Body.Bytes(), &failure); err != nil || rr.Code != http.StatusInternalServerError || failure.Message == "" {
+		t.Fatalf("want 500 with JSON error, got %d %s (decode error %v)", rr.Code, rr.Body, err)
+	}
+}
+
+func TestDirectDTOValidation(t *testing.T) {
+	var dto damagerequest.DamageRequestDTO
+	if err := json.Unmarshal([]byte(validRequestJSON()), &dto); err != nil {
+		t.Fatal(err)
+	}
+	if err := dto.Validate(); err != nil {
+		t.Fatalf("valid DTO: %v", err)
+	}
+	dto.Target.Save = 1
+	if err := dto.Validate(); err == nil {
+		t.Error("accepted save=1, want schema error")
+	}
 }
