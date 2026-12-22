@@ -1,15 +1,5 @@
 basePath: /api
 definitions:
-  calculator.RerollType:
-    enum:
-    - 0
-    - 1
-    - 2
-    type: integer
-    x-enum-varnames:
-    - RerollNone
-    - RerollOnes
-    - RerollFail
   damagerequest.AttackerDTO:
     properties:
       ap:
@@ -88,6 +78,16 @@ definitions:
           type: number
         type: object
     type: object
+  damagerequest.RerollType:
+    enum:
+    - none
+    - ones
+    - fail
+    type: string
+    x-enum-varnames:
+    - RerollNone
+    - RerollOnes
+    - RerollFail
   damagerequest.RulesDTO:
     properties:
       critical_hit_threshold:
@@ -96,13 +96,13 @@ definitions:
       critical_wound_threshold:
         type: integer
       hit_reroll:
-        $ref: '#/definitions/calculator.RerollType'
+        $ref: '#/definitions/damagerequest.RerollType'
       save_modifier:
         type: integer
       save_reroll:
-        $ref: '#/definitions/calculator.RerollType'
+        $ref: '#/definitions/damagerequest.RerollType'
       wound_reroll:
-        $ref: '#/definitions/calculator.RerollType'
+        $ref: '#/definitions/damagerequest.RerollType'
     type: object
   damagerequest.SummaryDTO:
     properties:

@@ -24,8 +24,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
@@ -36,6 +41,7 @@ import (
 
 type MockCalculator struct {
 	ShouldFail bool
+	Called     bool
 	LastReq    calculator.CombatSimulationRequest
 }
 
@@ -44,6 +50,7 @@ func (m *MockCalculator) CalculateDamageCore(
 	req calculator.CombatSimulationRequest,
 ) (calculator.SimulationResult, error) {
 
+	m.Called = true
 	m.LastReq = req
 
 	if m.ShouldFail {
@@ -256,6 +263,92 @@ func TestCalculateDamageHandler_ValidationDeepDive(t *testing.T) {
 
 		if rr.Code != http.StatusBadRequest {
 			t.Errorf("expected 400 for negative strength, got %d", rr.Code)
+		}
+	})
+}
+
+func TestRerollContract(t *testing.T) {
+	data, err := os.ReadFile("../../docs/swagger.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Definitions map[string]struct {
+			Type       string
+			Enum       []string
+			Properties map[string]struct {
+				Ref string `json:"$ref"`
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatal(err)
+	}
+	const name = "damagerequest.RerollType"
+	schema := spec.Definitions[name]
+	valid := map[string]calculator.RerollType{
+		"none": calculator.RerollNone,
+		"ones": calculator.RerollOnes,
+		"fail": calculator.RerollFail,
+	}
+	slices.Sort(schema.Enum)
+	if schema.Type != "string" || !slices.Equal(schema.Enum, slices.Sorted(maps.Keys(valid))) {
+		t.Fatalf("unexpected reroll schema: %+v", schema)
+	}
+	rules := spec.Definitions["damagerequest.RulesDTO"].Properties
+	for i, field := range []string{"hit_reroll", "wound_reroll", "save_reroll"} {
+		if ref := rules[field].Ref; ref != "#/definitions/"+name {
+			t.Errorf("%s: unexpected reference %q", field, ref)
+		}
+		send := func(raw string) (int, *MockCalculator) {
+			body := strings.Replace(validRequestJSON(), `"rules": {}`, `"rules": {"`+field+`":`+raw+`}`, 1)
+			req := httptest.NewRequest(http.MethodPost, "/api/damage/calculate", strings.NewReader(body))
+			rr := httptest.NewRecorder()
+			mock := &MockCalculator{}
+			CalculateDamageHandler(mock, zap.NewNop()).ServeHTTP(rr, req)
+			return rr.Code, mock
+		}
+		for value, expected := range valid {
+			code, mock := send(strconv.Quote(value))
+			settings := mock.LastReq.Settings
+			got := [3]calculator.RerollType{settings.HitReroll, settings.WoundReroll, settings.SaveReroll}
+			var want [3]calculator.RerollType
+			want[i] = expected
+			if code != http.StatusOK || !mock.Called || got != want {
+				t.Errorf("%s=%q: status %d, called=%t, rerolls %v, want %v", field, value, code, mock.Called, got, want)
+			}
+		}
+		for _, raw := range []string{"0", "1", "2", `"1"`, `""`, `"other"`, `"ONES"`, `"fail "`, "null", "true", "[]", "{}"} {
+			if code, mock := send(raw); code != http.StatusBadRequest || mock.Called {
+				t.Errorf("%s=%s: status %d, called=%t; want 400 without calculation", field, raw, code, mock.Called)
+			}
+		}
+	}
+}
+
+func TestRerollMapping(t *testing.T) {
+	var base damagerequest.DamageRequestDTO
+	if err := json.Unmarshal([]byte(validRequestJSON()), &base); err != nil {
+		t.Fatalf("decode valid request: %v", err)
+	}
+
+	t.Run("omitted rerolls default to none", func(t *testing.T) {
+		dto := base
+		req, err := dto.ToDomain()
+		if err != nil {
+			t.Fatalf("map omitted rerolls: %v", err)
+		}
+		s := req.Settings
+		if s.HitReroll != calculator.RerollNone || s.WoundReroll != calculator.RerollNone || s.SaveReroll != calculator.RerollNone {
+			t.Errorf("got hit=%v, wound=%v, save=%v; want none for all", s.HitReroll, s.WoundReroll, s.SaveReroll)
+		}
+	})
+
+	t.Run("unknown hit reroll is rejected", func(t *testing.T) {
+		dto := base
+		dto.Rules.HitReroll = "unknown"
+		if req, err := dto.ToDomain(); err == nil {
+			t.Errorf("hit_reroll=%q mapped to %v without error; want rejection", dto.Rules.HitReroll, req.Settings.HitReroll)
 		}
 	})
 }
