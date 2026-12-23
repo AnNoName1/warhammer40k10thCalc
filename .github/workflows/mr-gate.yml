@@ -115,6 +115,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Check production image mapping
+        run: bash scripts/cd_test.sh
       - name: Build All
         run: go build -o /dev/null ./cmd/WarhammerCalcServer/...
       - name: Full Unit + Integration Tests
